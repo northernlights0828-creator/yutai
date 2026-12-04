@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1f3a6e">
+<title>優待残高</title>
+<style>
+:root{
+  --bg:#f6f1e4; --surface:#fffdf7; --line:#e4dac2;
+  --ink:#2b2a33; --ink-2:#5b5866; --ink-3:#8a8594;
+  --navy:#1f3a6e; --navy-2:#2c4f92; --red:#c8322a; --wheat:#f2d98f; --wheat-ink:#5a4200;
+  --ok:#1d7a46; --bad:#a3231c; --bad-bg:#fde3df;
+  --font:"Noto Sans JP","Hiragino Sans","Yu Gothic UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--font);-webkit-text-size-adjust:100%}
+button,input,select{font:inherit;color:inherit}
+header{background:var(--navy);color:#fff;padding:calc(14px + env(safe-area-inset-top)) 16px 14px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+header h1{font-size:18px;margin:0;flex:1;letter-spacing:.04em}
+header .sync{font-size:11px;opacity:.85;text-align:right;line-height:1.3}
+main{padding:14px 14px 110px;max-width:560px;margin:0 auto}
+.empty{text-align:center;color:var(--ink-2);padding:48px 12px;line-height:1.8}
+.empty .bowl{font-size:44px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;margin-bottom:12px;overflow:hidden;box-shadow:0 1px 0 rgba(0,0,0,.03)}
+.card .top{display:flex;align-items:center;gap:8px;padding:12px 14px 4px}
+.tag{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:#e8edf7;color:var(--navy);white-space:nowrap}
+.tag.skylark{background:#fdeacf;color:#7a4a00}
+.card .name{font-size:17px;font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .meta{padding:0 14px 10px;font-size:12px;color:var(--ink-3);min-height:1em}
+.card .btns{display:flex;border-top:1px solid var(--line)}
+.card .btns button{flex:1;border:0;background:none;padding:14px 6px;font-weight:700;font-size:15px;cursor:pointer}
+.card .btns button+button{border-left:1px solid var(--line)}
+.btn-bal{color:var(--red)} .btn-edit{color:var(--navy)}
+.card .btns button:active{background:#f3ecd9}
+.fab{position:fixed;right:18px;bottom:calc(20px + env(safe-area-inset-bottom));width:60px;height:60px;border-radius:50%;border:0;background:var(--red);color:#fff;font-size:30px;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer}
+.linkbtn{display:block;margin:18px auto 0;border:0;background:none;color:var(--navy-2);font-size:13px;font-weight:700;text-decoration:underline;cursor:pointer}
+/* sheets */
+.overlay{position:fixed;inset:0;background:rgba(20,20,30,.45);display:none;align-items:flex-end;justify-content:center;z-index:20}
+.overlay.show{display:flex}
+.sheet{background:var(--surface);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px calc(20px + env(safe-area-inset-bottom))}
+.sheet h2{font-size:17px;margin:0 0 14px}
+.sheet h3{font-size:14px;margin:18px 0 8px;color:var(--navy)}
+.field{display:block;margin-bottom:12px}
+.field>span{display:block;font-size:12px;font-weight:700;color:var(--ink-2);margin-bottom:4px}
+.field input,.field select{width:100%;padding:12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;font-size:16px}
+.field input:focus,.field select:focus{outline:2px solid var(--navy-2);border-color:transparent}
+.hint{font-size:12px;color:var(--ink-3);line-height:1.6;margin:4px 0 0}
+.row{display:flex;gap:8px;margin-top:14px}
+.btn{flex:1;padding:13px 10px;border-radius:10px;border:1.5px solid var(--line);background:#fff;font-weight:700;font-size:15px;cursor:pointer}
+.btn.primary{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.danger{color:var(--bad);border-color:#f0c4bf;background:#fff}
+.btn.small{flex:0 0 auto;padding:9px 12px;font-size:13px}
+.segs{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.segs button{padding:8px 10px;border:1.5px solid var(--line);border-radius:8px;background:#fff;font-family:ui-monospace,monospace;font-size:15px;cursor:pointer}
+.divider{height:1px;background:var(--line);margin:18px 0}
+.stat{font-size:13px;font-weight:700;color:var(--ink-2);margin:0 0 8px}
+.stat.ok{color:var(--ok)} .stat.bad{color:var(--bad)}
+ol.steps{margin:6px 0;padding-left:20px;font-size:13px;line-height:1.7}
+ol.steps a{color:var(--navy-2);font-weight:700}
+details summary{cursor:pointer;font-size:13px;font-weight:700;color:var(--navy-2)}
+.toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%) translateY(20px);background:#2b2a33;color:#fff;padding:10px 16px;border-radius:99px;font-size:13px;opacity:0;pointer-events:none;transition:.2s;max-width:90vw;text-align:center;z-index:40}
+.toast.show{opacity:1;transform:translateX(-50%)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>🍜 優待残高</h1>
+  <div class="sync" id="hdrSync"></div>
+</header>
+<main id="main"></main>
+<button class="fab" id="fab" aria-label="優待券を追加">＋</button>
+
+<!-- 情報入力 -->
+<div class="overlay" id="ovForm">
+  <div class="sheet">
+    <h2 id="formTitle">優待券を追加</h2>
+    <label class="field"><span>名称(誰の券か分かる名前)</span>
+      <input type="text" id="fName" maxlength="30" placeholder="例:母のぶん"></label>
+    <label class="field"><span>発行会社</span>
+      <select id="fIssuer">
+        <option value="marugame">丸亀製麺(トリドールHD)</option>
+        <option value="skylark">すかいらーく(ガスト・バーミヤン等)</option>
+      </select></label>
+    <div id="credFields">
+      <label class="field"><span>優待番号(16桁)</span>
+        <input type="text" id="fNumber" inputmode="numeric" autocomplete="off" placeholder="ハイフンなしでOK"></label>
+      <label class="field"><span>PIN番号(6桁)</span>
+        <input type="text" id="fPin" inputmode="numeric" autocomplete="off" placeholder="登録すると自動ログインできます"></label>
+    </div>
+    <div id="urlFields" hidden>
+      <label class="field"><span>残高確認用URL</span>
+        <input type="url" id="fUrl" autocomplete="off" placeholder="https://..."></label>
+    </div>
+    <label class="field"><span>メモ(任意)</span>
+      <input type="text" id="fMemo" maxlength="40" placeholder="任意"></label>
+    <div id="copyBox" hidden>
+      <p class="hint">公式サイトに手で入力するとき用(タップでコピー)</p>
+      <div class="segs" id="segs"></div>
+    </div>
+    <div class="row">
+      <button class="btn" id="fCancel">キャンセル</button>
+      <button class="btn primary" id="fSave">保存</button>
+    </div>
+    <div class="row" id="delRow"><button class="btn danger" id="fDelete">この優待券を削除</button></div>
+  </div>
+</div>
+
+<!-- 設定(同期・移行) -->
+<div class="overlay" id="ovSet">
+  <div class="sheet">
+    <h2>クラウド同期とデータ移行</h2>
+    <p class="stat" id="syncStat"></p>
+    <div id="syncOff">
+      <p class="hint">GitHubの非公開メモ(Gist)に、変更するたびに自動で保存します。機種変更しても、同じトークンを貼れば元に戻ります。</p>
+      <details>
+        <summary>設定のしかた(最初の1回だけ)</summary>
+        <ol class="steps">
+          <li><a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=yutai-zandaka" target="_blank" rel="noopener">ここを開く</a>(GitHubにログイン)。</li>
+          <li>「Expiration」を <b>No expiration</b> にして、下の「Generate token」を押す。</li>
+          <li>出てきた <b>ghp_</b> で始まる文字列をコピーして、下に貼って「開始」。</li>
+        </ol>
+        <p class="hint">カブ価予想で使っているトークンをそのまま貼っても動きます。</p>
+      </details>
+      <div class="row">
+        <input type="password" id="ghToken" placeholder="ghp_ で始まるトークン" autocomplete="off" autocapitalize="off" spellcheck="false" style="flex:1;padding:12px;border:1.5px solid var(--line);border-radius:10px;font-size:16px;min-width:0">
+        <button class="btn primary small" id="ghStart">開始</button>
+      </div>
+    </div>
+    <div id="syncOn" hidden>
+      <p class="hint">別の端末でも、同じトークンを入れれば同じ一覧が出ます。</p>
+      <div class="row"><button class="btn" id="ghNow">いま同期</button><button class="btn" id="ghOff">この端末の連携を解除</button></div>
+    </div>
+
+    <div class="divider"></div>
+    <h3>前のアプリ(HTMLファイル版)からの移行</h3>
+    <p class="hint">前のアプリで「ファイルに保存する」で作ったバックアップ(.json)を選ぶと、今の一覧に追加します(同じ券は上書き)。</p>
+    <div class="row"><button class="btn" id="btnImport">バックアップファイルを読み込む</button></div>
+    <input type="file" id="importFile" accept="application/json,.json,text/plain" hidden>
+    <div class="row"><button class="btn" id="btnExport">この一覧をファイルに保存</button></div>
+
+    <div class="row"><button class="btn primary" id="setClose">閉じる</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ---- 発行会社ごとの設定(会社を増やすときはここに1つ足す) ----
+  var ISSUERS = {
+    marugame: { short: '丸亀製麺', creds: true,
+      siteUrl: 'https://www.vcsys.com/s/toridoll/p/',
+      loginUrl: 'https://www.vcsys.com/s/toridoll/p/login' },
+    skylark: { short: 'すかいらーく', creds: false }
+  };
+  function issuerOf(c) { return ISSUERS[c.issuer] || ISSUERS.marugame; }
+
+  // ---- 保存(この端末) ----
+  // store = { t: 最終変更時刻(同期の新旧比較用), cards: [...] }
+  var KEY = 'yutai-store';
+  var store = { t: 0, cards: [] };
+  function load() {
+    try { var s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && Array.isArray(s.cards)) store = s; } catch (e) {}
+  }
+  function persist(touch) {
+    if (touch) store.t = Date.now();
+    try { localStorage.setItem(KEY, JSON.stringify(store)); }
+    catch (e) { toast('この端末への保存に失敗しました'); }
+    if (touch) syncSoon();
+  }
+
+  // ---- 共通 ----
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function uid() { return (crypto.randomUUID ? crypto.randomUUID() : 'id-' + Date.now() + '-' + Math.random().toString(16).slice(2)); }
+  function digits(s) { return String(s || '').replace(/[０-９]/g, function (d) { return String.fromCharCode(d.charCodeAt(0) - 0xFEE0); }).replace(/[^0-9]/g, ''); }
+  function two(n) { return (n < 10 ? '0' : '') + n; }
+  function hm() { var d = new Date(); return d.getHours() + ':' + two(d.getMinutes()); }
+  function toast(msg) { var el = $('toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(function () { el.classList.remove('show'); }, 2200); }
+  function copy(text, label) {
+    var done = function () { toast(label + 'をコピーしました'); };
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).then(done, function () { legacyCopy(text) ? done() : toast('コピーできませんでした'); });
+    legacyCopy(text) ? done() : toast('コピーできませんでした');
+  }
+  function legacyCopy(text) {
+    try { var ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.top = '-9999px'; document.body.appendChild(ta); ta.select(); var ok = document.execCommand('copy'); ta.remove(); return ok; } catch (e) { return false; }
+  }
+  function openSheet(id) { $(id).classList.add('show'); }
+  function closeSheet(id) { $(id).classList.remove('show'); }
+  ['ovForm', 'ovSet'].forEach(function (id) { $(id).addEventListener('click', function (e) { if (e.target.id === id) closeSheet(id); }); });
+
+  // ---- 一覧 ----
+  function render() {
+    var m = $('main');
+    if (!store.cards.length) {
+      m.innerHTML = '<div class="empty"><div class="bowl">🍜</div><p>まだ優待券がありません。<br>右下の「＋」から追加してください。</p></div>' +
+        '<button class="linkbtn" data-set>クラウド同期・前のアプリからの移行</button>';
+      return;
+    }
+    m.innerHTML = store.cards.map(function (c) {
+      var iss = issuerOf(c), meta = [];
+      if (iss.creds && c.cardNumber) meta.push('末尾 ' + c.cardNumber.slice(-4));
+      if (c.memo) meta.push(esc(c.memo));
+      return '<div class="card"><div class="top"><span class="tag ' + esc(c.issuer || 'marugame') + '">' + iss.short + '</span>' +
+        '<span class="name">' + esc(c.name || '無題') + '</span></div>' +
+        '<div class="meta">' + meta.join(' ・ ') + '</div>' +
+        '<div class="btns"><button class="btn-bal" data-bal="' + esc(c.id) + '">残高表示</button>' +
+        '<button class="btn-edit" data-edit="' + esc(c.id) + '">情報入力</button></div></div>';
+    }).join('') + '<button class="linkbtn" data-set>クラウド同期・データ移行</button>';
+  }
+  $('main').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.bal) showBalance(b.dataset.bal);
+    else if (b.dataset.edit) openForm(b.dataset.edit);
+    else if (b.hasAttribute('data-set')) openSheet('ovSet');
+  });
+  $('fab').addEventListener('click', function () { openForm(null); });
+  $('hdrSync').addEventListener('click', function () { openSheet('ovSet'); });
+
+  // ---- 残高表示 ----
+  function showBalance(id) {
+    var c = find(id); if (!c) return;
+    var iss = issuerOf(c);
+    if (!iss.creds) {
+      if (!c.confirmUrl) { toast('先に残高確認用URLを登録してください'); openForm(id); return; }
+      window.open(c.confirmUrl, '_blank', 'noopener'); return;
+    }
+    if (!c.cardNumber) { toast('先に優待番号を登録してください'); openForm(id); return; }
+    if (c.cardPin) { autoLogin(iss, c.cardNumber, c.cardPin); return; }
+    copy(c.cardNumber, '優待番号');
+    window.open(iss.siteUrl, '_blank', 'noopener');
+  }
+  // 公式サイトのログインボタンと同じPOSTを送る(フォーム送信は別サイト宛てでもブラウザ標準で許可されている)
+  function autoLogin(iss, num, pin) {
+    var f = document.createElement('form');
+    f.action = iss.loginUrl; f.method = 'POST'; f.target = '_blank'; f.acceptCharset = 'Shift_JIS'; f.hidden = true;
+    var v = { cardId1: num.slice(0, 4), cardId2: num.slice(4, 8), cardId3: num.slice(8, 12), cardId4: num.slice(12, 16), cardPin: pin, kind: 'ログイン' };
+    Object.keys(v).forEach(function (k) { var i = document.createElement('input'); i.type = 'hidden'; i.name = k; i.value = v[k]; f.appendChild(i); });
+    document.body.appendChild(f); f.submit(); setTimeout(function () { f.remove(); }, 1000);
+  }
+
+  // ---- 情報入力 ----
+  var editing = null;
+  function find(id) { for (var i = 0; i < store.cards.length; i++) if (store.cards[i].id === id) return store.cards[i]; return null; }
+  function toggleIssuerFields() {
+    var cr = ISSUERS[$('fIssuer').value].creds;
+    $('credFields').hidden = !cr; $('urlFields').hidden = cr;
+  }
+  $('fIssuer').addEventListener('change', toggleIssuerFields);
+  function openForm(id) {
+    var c = id ? find(id) : null; editing = c ? c.id : null;
+    $('formTitle').textContent = c ? '情報入力' : '優待券を追加';
+    $('fName').value = c ? c.name || '' : '';
+    $('fIssuer').value = c && ISSUERS[c.issuer] ? c.issuer : 'marugame';
+    $('fNumber').value = c ? c.cardNumber || '' : '';
+    $('fPin').value = c ? c.cardPin || '' : '';
+    $('fUrl').value = c ? c.confirmUrl || '' : '';
+    $('fMemo').value = c ? c.memo || '' : '';
+    $('delRow').hidden = !c;
+    toggleIssuerFields();
+    var segBox = $('segs'), num = c && c.cardNumber;
+    $('copyBox').hidden = !(num && issuerOf(c).creds);
+    if (num) {
+      var parts = [num.slice(0, 4), num.slice(4, 8), num.slice(8, 12), num.slice(12, 16)];
+      segBox.innerHTML = parts.map(function (p, i) { return '<button type="button" data-v="' + p + '" data-l="' + (i + 1) + '番目">' + (i + 1) + ': ' + p + '</button>'; }).join('') +
+        (c.cardPin ? '<button type="button" data-v="' + esc(c.cardPin) + '" data-l="PIN">PIN</button>' : '');
+    }
+    openSheet('ovForm');
+  }
+  $('segs').addEventListener('click', function (e) { var b = e.target.closest('button'); if (b) copy(b.dataset.v, b.dataset.l); });
+  $('fCancel').addEventListener('click', function () { closeSheet('ovForm'); });
+  $('fSave').addEventListener('click', function () {
+    var d = { name: $('fName').value.trim(), issuer: $('fIssuer').value, memo: $('fMemo').value.trim(),
+      cardNumber: digits($('fNumber').value), cardPin: digits($('fPin').value), confirmUrl: $('fUrl').value.trim() };
+    if (!d.name) { toast('名称を入れてください'); return; }
+    if (ISSUERS[d.issuer].creds) {
+      if (d.cardNumber && d.cardNumber.length !== 16) { toast('優待番号は16桁です(いま' + d.cardNumber.length + '桁)'); return; }
+      if (d.cardPin && d.cardPin.length !== 6) { toast('PIN番号は6桁です(いま' + d.cardPin.length + '桁)'); return; }
+      d.confirmUrl = '';
+    } else {
+      if (d.confirmUrl && !/^https?:\/\//i.test(d.confirmUrl)) { toast('URLは https:// から入れてください'); return; }
+      d.cardNumber = ''; d.cardPin = '';
+    }
+    var c = editing && find(editing);
+    if (c) { Object.keys(d).forEach(function (k) { c[k] = d[k]; }); }
+    else { d.id = uid(); d.createdAt = new Date().toISOString(); store.cards.push(d); }
+    persist(true); render(); closeSheet('ovForm'); toast('保存しました');
+  });
+  $('fDelete').addEventListener('click', function () {
+    var c = editing && find(editing); if (!c) return;
+    if (!confirm('「' + c.name + '」を削除しますか?')) return;
+    store.cards = store.cards.filter(function (x) { return x.id !== c.id; });
+    persist(true); render(); closeSheet('ovForm'); toast('削除しました');
+  });
+
+  // ---- データ移行(前のHTMLファイル版のバックアップ読み込み/書き出し) ----
+  // 前の版の書き出し形式が「配列そのもの」でも「{cards:[...]}」でも読めるようにする
+  function extractCards(obj) {
+    if (Array.isArray(obj)) return obj;
+    if (obj && typeof obj === 'object') {
+      if (Array.isArray(obj.cards)) return obj.cards;
+      if (typeof obj.cards === 'string') { try { return extractCards(JSON.parse(obj.cards)); } catch (e) {} }
+      if (obj.data) return extractCards(obj.data);
+    }
+    return null;
+  }
+  function normalize(c) {
+    return { id: c.id || uid(), name: String(c.name || '無題'), issuer: ISSUERS[c.issuer] ? c.issuer : 'marugame',
+      cardNumber: digits(c.cardNumber), cardPin: digits(c.cardPin), confirmUrl: c.confirmUrl ? String(c.confirmUrl) : '',
+      memo: c.memo ? String(c.memo) : '', createdAt: c.createdAt || new Date().toISOString() };
+  }
+  $('btnImport').addEventListener('click', function () { $('importFile').value = ''; $('importFile').click(); });
+  $('importFile').addEventListener('change', function () {
+    var f = this.files && this.files[0]; if (!f) return;
+    f.text().then(function (txt) {
+      var list = null; try { list = extractCards(JSON.parse(txt)); } catch (e) {}
+      if (!list) { toast('このファイルは読み込めませんでした'); return; }
+      var add = 0, upd = 0;
+      list.forEach(function (raw) {
+        var c = normalize(raw), old = find(c.id);
+        if (old) { Object.keys(c).forEach(function (k) { old[k] = c[k]; }); upd++; } else { store.cards.push(c); add++; }
+      });
+      persist(true); render(); toast(add + '件追加・' + upd + '件更新しました');
+    });
+  });
+  $('btnExport').addEventListener('click', function () {
+    var d = new Date(), name = 'yutai-backup-' + d.getFullYear() + two(d.getMonth() + 1) + two(d.getDate()) + '-' + two(d.getHours()) + two(d.getMinutes()) + '.json';
+    var url = URL.createObjectURL(new Blob([JSON.stringify({ v: 1, cards: store.cards }, null, 2)], { type: 'application/json' }));
+    var a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 2000);
+  });
+  $('setClose').addEventListener('click', function () { closeSheet('ovSet'); });
+
+  // ---- クラウド同期(GitHub Gist) ----
+  // カブ価予想と同じ仕組み。同じ github.io 上ならカブ価予想のトークンを自動で使う。
+  var GH = { base: 'https://api.github.com', file: 'yutai-zandaka-data.json' };
+  var sync = { token: null, gist: null, busy: false, dirty: false, timer: null };
+  try {
+    sync.token = localStorage.getItem('yutai-gh') || localStorage.getItem('kabu-gh') || null;
+    sync.gist = localStorage.getItem('yutai-gh-gist') || null;
+  } catch (e) {}
+  function setStat(txt, cls) {
+    $('syncStat').textContent = txt; $('syncStat').className = 'stat' + (cls ? ' ' + cls : '');
+    $('hdrSync').textContent = !sync.token ? '同期: 未設定' : cls === 'bad' ? '同期: エラー' : txt.indexOf('同期中') === 0 ? '同期中…' : '同期: ' + hm();
+  }
+  function showSync() {
+    $('syncOff').hidden = !!sync.token; $('syncOn').hidden = !sync.token;
+    if (!sync.token) setStat('未設定: いまはこの端末だけに保存しています。');
+  }
+  function ghFetch(path, opt) {
+    opt = opt || {};
+    var h = { 'Authorization': 'Bearer ' + sync.token, 'Accept': 'application/vnd.github+json' };
+    if (opt.body) h['Content-Type'] = 'application/json';
+    return fetch(GH.base + path, { method: opt.method || 'GET', headers: h, body: opt.body, cache: 'no-store' }).then(function (r) {
+      if (!r.ok) { var e = new Error('http'); e.code = r.status; throw e; }
+      return r.json();
+    });
+  }
+  function handleErr(e) {
+    if (e && e.code === 401) setStat('トークンが無効か期限切れです。設定し直してください。', 'bad');
+    else if (e && e.code === 403) setStat('GitHubに一時的に断られました(回数制限など)。あとで再試行します。', 'bad');
+    else if (e && e.code) setStat('同期に失敗しました(エラー ' + e.code + ')。次の変更時に再試行します。', 'bad');
+    else setStat('通信できませんでした。つながったら自動で再試行します。', 'bad');
+  }
+  function rememberGist(id) { sync.gist = id; try { localStorage.setItem('yutai-gh-gist', id); } catch (e) {} }
+  function forgetGist() { sync.gist = null; try { localStorage.removeItem('yutai-gh-gist'); } catch (e) {} }
+  function findGist(page) {
+    return ghFetch('/gists?per_page=100&page=' + page).then(function (list) {
+      for (var i = 0; i < list.length; i++) if (list[i].files && list[i].files[GH.file]) return list[i];
+      return (list.length === 100 && page < 5) ? findGist(page + 1) : null;
+    });
+  }
+  function push() {
+    if (!sync.token) return Promise.resolve();
+    if (sync.busy) { sync.dirty = true; return Promise.resolve(); }
+    sync.busy = true;
+    var files = {}; files[GH.file] = { content: JSON.stringify({ v: 1, t: store.t || Date.now(), cards: store.cards }) };
+    var body = JSON.stringify({ description: '優待残高アプリのバックアップ(自動)', public: false, files: files });
+    var req = sync.gist ? ghFetch('/gists/' + sync.gist, { method: 'PATCH', body: body }) : ghFetch('/gists', { method: 'POST', body: body });
+    return req.then(function (g) { rememberGist(g.id); setStat('同期済み: ' + hm() + ' に保存しました', 'ok'); })
+      .catch(function (e) { if (e && e.code === 404 && sync.gist) { forgetGist(); sync.dirty = true; return; } handleErr(e); })
+      .then(function () { sync.busy = false; if (sync.dirty) { sync.dirty = false; return push(); } });
+  }
+  function pull() {
+    if (!sync.token) return Promise.resolve();
+    setStat('同期中…');
+    var getId = sync.gist ? Promise.resolve(sync.gist) : findGist(1).then(function (g) { if (g) rememberGist(g.id); return g ? g.id : null; });
+    return getId.then(function (id) {
+      if (!id) return push();
+      return ghFetch('/gists/' + id).then(function (g) {
+        var f = g.files && g.files[GH.file], rd = null;
+        try { rd = JSON.parse(f.content); } catch (e) {}
+        var lt = store.cards.length ? (store.t || 0) : 0;   // この端末が空なら、必ずクラウド側を使う
+        if (rd && Array.isArray(rd.cards) && (rd.t || 0) > lt) {
+          store = { t: rd.t, cards: rd.cards.map(normalize) }; persist(false); render();
+          setStat('クラウドから読み込みました(' + hm() + ')', 'ok');
+        } else if (!rd || lt > (rd.t || 0)) { return push(); }
+        else setStat('同期済み: 最新です(' + hm() + ')', 'ok');
+      });
+    }).catch(function (e) { if (e && e.code === 404 && sync.gist) { forgetGist(); return pull(); } handleErr(e); });
+  }
+  function syncSoon() { if (!sync.token) return; clearTimeout(sync.timer); sync.timer = setTimeout(push, 1500); }
+  $('ghStart').addEventListener('click', function () {
+    var t = $('ghToken').value.trim();
+    if (!t) { setStat('トークンを貼ってください。', 'bad'); return; }
+    sync.token = t; forgetGist();
+    try { localStorage.setItem('yutai-gh', t); } catch (e) {}
+    $('ghToken').value = ''; showSync(); pull();
+  });
+  $('ghNow').addEventListener('click', function () { pull(); });
+  $('ghOff').addEventListener('click', function () {
+    if (!confirm('この端末のクラウド同期を解除しますか?(一覧とクラウドのデータは消えません)')) return;
+    sync.token = null; forgetGist();
+    try { localStorage.removeItem('yutai-gh'); localStorage.setItem('yutai-gh-off', '1'); } catch (e) {}
+    showSync();
+  });
+  // 一度「解除」した端末では、カブ価予想のトークンを勝手に使い直さない
+  try { if (localStorage.getItem('yutai-gh-off') && !localStorage.getItem('yutai-gh')) sync.token = null; } catch (e) {}
+  $('ghStart').addEventListener('click', function () { try { localStorage.removeItem('yutai-gh-off'); } catch (e) {} });
+  document.addEventListener('visibilitychange', function () { if (sync.token && document.visibilityState === 'visible') pull(); });
+  window.addEventListener('online', function () { if (sync.token) pull(); });
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+
+  // ---- 起動 ----
+  load(); render(); showSync();
+  if (sync.token) pull();
+})();
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+}
+</script>
+</body>
+</html>
